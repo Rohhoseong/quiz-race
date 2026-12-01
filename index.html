@@ -77,6 +77,16 @@
   .save-status.ok { background: #e3f4e8; color: #226a3d; }
   .save-status.fail { background: #fbe6e2; color: #a63a28; }
   .save-status:empty { display: none; }
+
+  /* 오늘의 순위 */
+  .rank-box { margin-top: 24px; }
+  .rank-box h2 { font-size: 20px; margin-bottom: 4px; }
+  .rank-box .hint { color: #5b6b68; font-size: 14px; line-height: 1.5; margin-bottom: 12px; }
+  .rank-me-line { font-weight: 700; color: #3f6b66; margin-bottom: 10px; }
+  .rank-me-line:empty { display: none; }
+  #rank-table td:first-child, #rank-table th:first-child { white-space: nowrap; }
+  tr.rank-me { background: #fff3c4; font-weight: 700; }
+  tr.rank-gap td { text-align: center; color: #5b6b68; padding: 2px 8px; }
 </style>
 </head>
 <body>
@@ -94,9 +104,10 @@
   <!-- 게임 화면 -->
   <div id="game-screen" class="hidden">
     <div class="scene">
-      <svg viewBox="0 0 600 360" role="img" aria-label="산길을 올라 정상 깃발로 가는 번개돌이">
+      <svg viewBox="0 0 600 360" role="img" aria-label="산길을 올라 정상 깃발로 가는 물방울이">
         <defs>
           <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6fb4e8"/><stop offset="1" stop-color="#d9f0fb"/></linearGradient>
+          <linearGradient id="drop" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a6e8ff"/><stop offset="1" stop-color="#3a98e6"/></linearGradient>
           <linearGradient id="mtn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7f9a8e"/><stop offset="1" stop-color="#3f6b52"/></linearGradient>
         </defs>
         <rect width="600" height="360" fill="url(#sky)"/>
@@ -115,15 +126,17 @@
         <polyline id="bolt2" class="bolt" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="0,0"/>
         <g id="hero" class="hero">
           <g class="body-bob">
-            <polygon points="-16,-6 -30,-22 -22,-24 -26,-36 -8,-16" fill="#ffd21f" stroke="#a87b00" stroke-width="1.5" stroke-linejoin="round"/>
-            <ellipse cx="0" cy="-12" rx="14" ry="13" fill="#ffd21f" stroke="#a87b00" stroke-width="1.5"/>
-            <circle cx="-9" cy="-30" r="6" fill="#ffd21f" stroke="#a87b00" stroke-width="1.5"/><circle cx="9" cy="-30" r="6" fill="#ffd21f" stroke="#a87b00" stroke-width="1.5"/>
-            <ellipse cx="0" cy="-27" rx="14" ry="12" fill="#ffd21f" stroke="#a87b00" stroke-width="1.5"/>
-            <circle cx="-5" cy="-29" r="2" fill="#222"/><circle cx="5" cy="-29" r="2" fill="#222"/>
-            <circle cx="-9" cy="-24" r="3" fill="#ff6b5a"/><circle cx="9" cy="-24" r="3" fill="#ff6b5a"/>
-            <path d="M-2 -23 Q0 -20 2 -23" fill="none" stroke="#222" stroke-width="1.3" stroke-linecap="round"/>
-            <path d="M-12 -16 L12 -16 L8 -11 L-8 -11 Z" fill="#3a7bd5"/>
-            <circle cx="-8" cy="-1" r="4" fill="#ffd21f" stroke="#a87b00" stroke-width="1.3"/><circle cx="8" cy="-1" r="4" fill="#ffd21f" stroke="#a87b00" stroke-width="1.3"/>
+            <ellipse cx="0" cy="3" rx="13" ry="3" fill="#000" opacity=".15"/>
+            <path d="M0 -46 C 6 -34 16 -26 16 -14 A16 16 0 0 1 -16 -14 C -16 -26 -6 -34 0 -46 Z" fill="url(#drop)" stroke="#1f5fae" stroke-width="1.6" stroke-linejoin="round"/>
+            <path d="M0 -46 C 3 -55 11 -57 15 -52 C 11 -46 5 -44 0 -46 Z" fill="#6cc46a" stroke="#3a8a3f" stroke-width="1.3" stroke-linejoin="round"/>
+            <path d="M2 -48 Q 8 -50 12 -52" fill="none" stroke="#3a8a3f" stroke-width="1" stroke-linecap="round"/>
+            <ellipse cx="-7" cy="-22" rx="2.8" ry="5.5" fill="#fff" opacity=".65" transform="rotate(18 -7 -22)"/>
+            <circle cx="-5.5" cy="-14" r="2.2" fill="#1b2a4a"/><circle cx="5.5" cy="-14" r="2.2" fill="#1b2a4a"/>
+            <circle cx="-4.8" cy="-14.8" r=".7" fill="#fff"/><circle cx="6.2" cy="-14.8" r=".7" fill="#fff"/>
+            <circle cx="-10" cy="-8.5" r="2.6" fill="#ff8fa3" opacity=".8"/><circle cx="10" cy="-8.5" r="2.6" fill="#ff8fa3" opacity=".8"/>
+            <path d="M-3 -9 Q0 -5.5 3 -9" fill="none" stroke="#1b2a4a" stroke-width="1.3" stroke-linecap="round"/>
+            <circle cx="-17" cy="-9" r="3.6" fill="#5db6ee" stroke="#1f5fae" stroke-width="1.3"/><circle cx="17" cy="-9" r="3.6" fill="#5db6ee" stroke="#1f5fae" stroke-width="1.3"/>
+            <ellipse cx="-6" cy="1" rx="4.5" ry="2.5" fill="#5db6ee" stroke="#1f5fae" stroke-width="1.3"/><ellipse cx="6" cy="1" rx="4.5" ry="2.5" fill="#5db6ee" stroke="#1f5fae" stroke-width="1.3"/>
           </g>
         </g>
       </svg>
@@ -150,6 +163,17 @@
       </table>
       <p id="save-status" class="save-status" role="status" aria-live="polite"></p>
       <button id="save-retry-btn" class="btn-light hidden">다시 저장하기</button>
+      <div id="rank-box" class="rank-box hidden">
+        <h2>🏆 오늘의 순위</h2>
+        <p class="hint">오늘 가장 잘한 한 판으로 정해요. 점수가 같으면 더 빨리 푼 친구가 앞서요.</p>
+        <p id="rank-me-line" class="rank-me-line"></p>
+        <p id="rank-msg" class="save-status" role="status" aria-live="polite"></p>
+        <button id="rank-retry-btn" class="btn-light hidden">순위 다시 불러오기</button>
+        <table id="rank-table" class="hidden">
+          <thead><tr><th>순위</th><th>닉네임</th><th>점수</th><th>걸린 시간</th></tr></thead>
+          <tbody id="rank-body"></tbody>
+        </table>
+      </div>
       <button id="retry-btn" style="margin-top:20px">다시 오르기</button>
     </div>
   </div>
@@ -318,12 +342,22 @@ function next() {
 // 결과 저장: 문항마다 한 줄씩 Supabase의 quiz_results 표에 저장해요.
 let lastRows = [];
 let saving = false;
+let runId = "";        // 한 판을 구분하는 번호 (시작할 때마다 새로 만들어요)
+
+function newRunId() {
+  if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+  const b = new Uint8Array(16); crypto.getRandomValues(b);
+  b[6] = (b[6] & 0x0f) | 0x40; b[8] = (b[8] & 0x3f) | 0x80;
+  const h = Array.from(b, x => x.toString(16).padStart(2, "0")).join("");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
 
 function buildRows() {
   const name = Array.from(nickname).slice(0, 12).join("");
   return records.map(r => {
     const item = QUESTIONS.find(q => q.id === r.question_id);
     return {
+      run_id: runId,
       nickname: name,
       question_id: r.question_id,
       standard: item.standard || "[성취기준 미지정]",
@@ -349,6 +383,7 @@ async function saveResults(rows) {
     const { error } = await sb.from("quiz_results").insert(rows);
     if (error) throw error;
     setSaveStatus("ok", "✅ 결과가 선생님께 저장되었어요.");
+    loadRanking();
   } catch (err) {
     console.error("저장 실패:", err);
     setSaveStatus("fail", "⚠️ 저장에 실패했어요. 인터넷 연결을 확인한 뒤 '다시 저장하기'를 눌러 주세요.");
@@ -356,6 +391,71 @@ async function saveResults(rows) {
   } finally {
     saving = false;
   }
+}
+
+// 오늘의 순위: Supabase 함수(rpc)가 순위만 돌려줘요. 다른 학생의 문항별 기록은 볼 수 없어요.
+function setRankMsg(text, showRetry) {
+  const el = $("rank-msg");
+  el.className = "save-status";
+  el.textContent = text;
+  $("rank-retry-btn").classList.toggle("hidden", !showRetry);
+}
+
+async function loadRanking() {
+  $("rank-box").classList.remove("hidden");
+  $("rank-table").classList.add("hidden");
+  $("rank-me-line").textContent = "";
+  setRankMsg("순위를 불러오는 중이에요…", false);
+  try {
+    if (!sb) throw new Error("supabase-js를 불러오지 못했어요.");
+    const { data, error } = await sb.rpc("get_today_ranking", { p_run_id: runId });
+    if (error) throw error;
+    renderRanking(data || []);
+  } catch (err) {
+    console.error("순위 불러오기 실패:", err);
+    setRankMsg("⚠️ 순위를 불러오지 못했어요. 잠시 뒤에 '순위 다시 불러오기'를 눌러 주세요.", true);
+  }
+}
+
+function renderRanking(rows) {
+  const body = $("rank-body");
+  body.replaceChildren();
+  if (!rows.length) {
+    $("rank-table").classList.add("hidden");
+    setRankMsg("아직 오늘의 순위가 없어요.", false);
+    return;
+  }
+  const secText = (ms) => (Number(ms) / 1000).toFixed(1) + "초";
+  const addRow = (r) => {
+    const tr = document.createElement("tr");
+    if (r.is_me) tr.className = "rank-me";
+    [`${r.rank_no}등`, r.nickname + (r.is_me ? " (나)" : ""), `${r.score} / ${QUESTIONS.length}`, secText(r.total_ms)]
+      .forEach(text => {
+        const td = document.createElement("td");
+        td.textContent = text;          // textContent → 닉네임을 안전하게 표시
+        tr.appendChild(td);
+      });
+    body.appendChild(tr);
+  };
+
+  const top = rows.slice(0, 10);
+  const extra = rows.slice(10).find(r => r.is_me);
+  top.forEach(addRow);
+  if (extra) {
+    const gap = document.createElement("tr");
+    gap.className = "rank-gap";
+    const td = document.createElement("td");
+    td.colSpan = 4; td.textContent = "⋮";
+    gap.appendChild(td); body.appendChild(gap);
+    addRow(extra);
+  }
+
+  const me = top.find(r => r.is_me) || extra;
+  $("rank-me-line").textContent = me
+    ? `내 순위는 ${me.rank_no}등이에요! (${me.score} / ${QUESTIONS.length}, ${secText(me.total_ms)})`
+    : "";
+  setRankMsg("", false);
+  $("rank-table").classList.remove("hidden");
 }
 
 function finish() {
@@ -382,6 +482,7 @@ function start() {
   if (!nickname) { alert("번호나 닉네임을 입력해 주세요."); return; }
   current = 0;
   records = [];
+  runId = newRunId();
   moveRunner();
   show("game-screen");
   showQuestion();
@@ -392,6 +493,7 @@ $("nickname").addEventListener("keydown", e => { if (e.key === "Enter") start();
 $("next-btn").onclick = next;
 $("retry-btn").onclick = () => show("start-screen");
 $("save-retry-btn").onclick = () => saveResults(lastRows);
+$("rank-retry-btn").onclick = loadRanking;
 </script>
 </body>
 </html>
