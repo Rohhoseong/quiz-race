@@ -71,6 +71,12 @@
   th { color: #5b6b68; font-weight: 600; }
   .ox-o { color: #3a9b5c; font-weight: 700; }
   .ox-x { color: #d65a45; font-weight: 700; }
+
+  /* 저장 상태 */
+  .save-status { margin-top: 16px; padding: 12px 14px; border-radius: 10px; font-size: 15px; line-height: 1.5; background: #eef2f1; color: #3d4b48; }
+  .save-status.ok { background: #e3f4e8; color: #226a3d; }
+  .save-status.fail { background: #fbe6e2; color: #a63a28; }
+  .save-status:empty { display: none; }
 </style>
 </head>
 <body>
@@ -142,11 +148,14 @@
         <thead><tr><th>문항</th><th>정답</th><th>결과</th></tr></thead>
         <tbody id="result-table"></tbody>
       </table>
+      <p id="save-status" class="save-status" role="status" aria-live="polite"></p>
+      <button id="save-retry-btn" class="btn-light hidden">다시 저장하기</button>
       <button id="retry-btn" style="margin-top:20px">다시 오르기</button>
     </div>
   </div>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
 <script>
 // ============================================================
 // ✏️ 여기만 바꾸면 내 교과 퀴즈가 됩니다!
@@ -182,6 +191,15 @@ const QUESTIONS = [
 // ------------------------------------------------------------
 // 아래부터는 게임 동작 코드예요. (바꾸지 않아도 됩니다)
 // ------------------------------------------------------------
+// ------------------------------------------------------------
+// Supabase 연결 (공개용 키는 브라우저에 들어가도 괜찮은 키예요)
+// ------------------------------------------------------------
+const SUPABASE_URL = "https://ombcosocduffbujatffv.supabase.co";
+const SUPABASE_KEY = "sb_publishable_AUvxJTMM5JoDVDo5mmPUYg_nH3jE3dZ";
+const sb = (window.supabase && window.supabase.createClient)
+  ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY)
+  : null;
+
 const $ = (id) => document.getElementById(id);
 let nickname = "";
 let current = 0;
@@ -297,17 +315,50 @@ function next() {
   else finish();
 }
 
-// 결과 저장: 지금(1단계)은 이 브라우저에만 저장해요.
-// 3단계에서 이 함수만 바꾸면 Supabase(DB)에 저장되고, 교사 현황판에 나타나요.
-function saveResults(rows) {
-  const saved = JSON.parse(localStorage.getItem("quiz_results") || "[]");
-  localStorage.setItem("quiz_results", JSON.stringify(saved.concat(rows)));
+// 결과 저장: 문항마다 한 줄씩 Supabase의 quiz_results 표에 저장해요.
+let lastRows = [];
+let saving = false;
+
+function buildRows() {
+  const name = Array.from(nickname).slice(0, 12).join("");
+  return records.map(r => {
+    const item = QUESTIONS.find(q => q.id === r.question_id);
+    return {
+      nickname: name,
+      question_id: r.question_id,
+      standard: item.standard || "[성취기준 미지정]",
+      correct: r.correct,
+      time_ms: Math.max(0, Math.round(r.time_ms)),
+    };
+  });
+}
+
+function setSaveStatus(kind, text) {
+  const el = $("save-status");
+  el.className = "save-status" + (kind ? " " + kind : "");
+  el.textContent = text;
+}
+
+async function saveResults(rows) {
+  if (saving) return;
+  saving = true;
+  $("save-retry-btn").classList.add("hidden");
+  setSaveStatus("", "결과를 저장하는 중이에요…");
+  try {
+    if (!sb) throw new Error("supabase-js를 불러오지 못했어요.");
+    const { error } = await sb.from("quiz_results").insert(rows);
+    if (error) throw error;
+    setSaveStatus("ok", "✅ 결과가 선생님께 저장되었어요.");
+  } catch (err) {
+    console.error("저장 실패:", err);
+    setSaveStatus("fail", "⚠️ 저장에 실패했어요. 인터넷 연결을 확인한 뒤 '다시 저장하기'를 눌러 주세요.");
+    $("save-retry-btn").classList.remove("hidden");
+  } finally {
+    saving = false;
+  }
 }
 
 function finish() {
-  const now = new Date().toISOString();
-  saveResults(records.map(r => ({ nickname, ...r, created_at: now })));
-
   const correctCount = records.filter(r => r.correct).length;
   $("score").textContent = `${correctCount} / ${QUESTIONS.length}`;
   $("result-msg").textContent =
@@ -321,6 +372,9 @@ function finish() {
       <td class="${r.correct ? "ox-o" : "ox-x"}">${r.correct ? "O" : "X"}</td></tr>`;
   }).join("");
   show("result-screen");
+
+  lastRows = buildRows();
+  saveResults(lastRows);
 }
 
 function start() {
@@ -337,6 +391,7 @@ $("start-btn").onclick = start;
 $("nickname").addEventListener("keydown", e => { if (e.key === "Enter") start(); });
 $("next-btn").onclick = next;
 $("retry-btn").onclick = () => show("start-screen");
+$("save-retry-btn").onclick = () => saveResults(lastRows);
 </script>
 </body>
 </html>

@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>교사 현황판 · 맞춤법 퀴즈 등산</title>
+<style>
+  :root {
+    --bg: #f4f6f5; --ink: #1f2d2b; --muted: #5b6b68; --line: #e3ebe9;
+    --green: #3f6b66; --green-dark: #335753; --orange: #e07b39;
+    --ok: #3a9b5c; --ok-bg: #e3f4e8; --mid: #b7791f; --mid-bg: #fdf1d6;
+    --bad: #d65a45; --bad-bg: #fbe6e2; --sky: #dcecf4;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    background: var(--bg); color: var(--ink); min-height: 100vh; padding: 20px 16px 48px;
+  }
+  .hidden { display: none !important; }
+  button, input { font: inherit; }
+  :focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
+
+  /* ---------- 로그인 ---------- */
+  #login-view { max-width: 400px; margin: 10vh auto 0; }
+  #login-view h1 { font-size: 26px; text-align: center; margin-bottom: 6px; }
+  #login-view .sub { text-align: center; color: var(--muted); margin-bottom: 22px; }
+  .panel { background: #fff; border-radius: 16px; padding: 22px; box-shadow: 0 2px 10px rgba(0,0,0,.06); }
+  label { display: block; font-weight: 600; margin-bottom: 6px; }
+  input[type=email], input[type=password] {
+    width: 100%; padding: 13px; font-size: 16px; border: 2px solid #d5dedc; border-radius: 10px; margin-bottom: 14px;
+  }
+  input[type=email]:focus, input[type=password]:focus { outline: none; border-color: var(--green); }
+  .btn { padding: 12px 18px; font-size: 15px; font-weight: 700; border: none; border-radius: 10px; cursor: pointer; background: var(--green); color: #fff; }
+  .btn:hover { background: var(--green-dark); }
+  .btn:disabled { opacity: .6; cursor: wait; }
+  .btn.light { background: #e8eeec; color: var(--ink); }
+  .btn.light:hover { background: #dbe4e1; }
+  .btn.wide { width: 100%; font-size: 17px; padding: 15px; }
+  .msg { margin-top: 14px; padding: 12px 14px; border-radius: 10px; font-size: 15px; line-height: 1.5; background: var(--bad-bg); color: #a63a28; }
+
+  /* ---------- 현황판 ---------- */
+  #dash-view { max-width: 1040px; margin: 0 auto; }
+  .topbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+  .topbar h1 { font-size: 24px; }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+  .check { display: flex; align-items: center; gap: 8px; font-weight: 600; cursor: pointer; margin: 0; }
+  .check input { width: 20px; height: 20px; accent-color: var(--green); }
+  .stamp { color: var(--muted); font-size: 14px; }
+
+  .summary { display: grid; grid-template-columns: repeat(3, 1fr); background: #fff; border-radius: 16px; box-shadow: 0 2px 10px rgba(0,0,0,.06); margin-bottom: 16px; overflow: hidden; }
+  .summary > div { padding: 18px 20px; }
+  .summary > div + div { border-left: 1px solid var(--line); }
+  .summary .num { font-size: 40px; font-weight: 800; color: var(--green); line-height: 1.1; }
+  .summary .num small { font-size: 18px; font-weight: 700; margin-left: 3px; }
+  .summary .lab { color: var(--muted); font-size: 14px; margin-top: 4px; }
+
+  section.panel { margin-bottom: 16px; }
+  section h2 { font-size: 19px; margin-bottom: 4px; }
+  section .hint { color: var(--muted); font-size: 14px; margin-bottom: 14px; line-height: 1.5; }
+  .empty { color: var(--muted); padding: 18px 4px; text-align: center; }
+
+  /* ---------- 레이스 ---------- */
+  .race { display: flex; flex-direction: column; gap: 8px; }
+  .lane { display: grid; grid-template-columns: 96px 1fr 52px; align-items: center; gap: 10px; }
+  .lane .who { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lane .cnt { text-align: right; font-weight: 700; color: var(--green); font-variant-numeric: tabular-nums; }
+  .track {
+    position: relative; height: 38px; border-radius: 19px; background: var(--sky);
+    background-image: linear-gradient(to right, #fff 40%, transparent 0); background-size: 14px 2px; background-repeat: repeat-x; background-position: 0 50%;
+  }
+  .track::after { content: "🚩"; position: absolute; right: 8px; top: 50%; transform: translateY(-52%); font-size: 18px; }
+  .runner {
+    position: absolute; top: 3px; width: 32px; height: 32px; border-radius: 50%; background: #ffd21f; border: 2px solid #a87b00;
+    display: flex; align-items: center; justify-content: center; font-size: 16px; z-index: 1;
+    transition: left .9s ease-in-out, transform .9s ease-in-out;
+  }
+  .lane.done .runner { background: var(--ok-bg); border-color: var(--ok); }
+  .track { margin-right: 0; padding-right: 0; }
+
+  /* ---------- 표 · 막대 ---------- */
+  .scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; min-width: 560px; }
+  th, td { padding: 10px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
+  th { color: var(--muted); font-weight: 600; font-size: 14px; white-space: nowrap; }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+  .bar { display: flex; align-items: center; gap: 8px; min-width: 130px; }
+  .bar .rail { flex: 1; height: 10px; border-radius: 5px; background: #e8eeec; overflow: hidden; }
+  .bar .fill { height: 100%; border-radius: 5px; }
+  .bar .pct { width: 44px; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .fill.hi { background: var(--ok); } .fill.mid { background: #e0a526; } .fill.lo { background: var(--bad); }
+
+  .badge { display: inline-block; padding: 3px 11px; border-radius: 999px; font-weight: 800; font-size: 14px; }
+  .badge.hi { background: var(--ok-bg); color: #226a3d; }
+  .badge.mid { background: var(--mid-bg); color: #8a5a12; }
+  .badge.lo { background: var(--bad-bg); color: #a63a28; }
+  .chip { display: inline-block; margin: 2px 4px 2px 0; padding: 2px 8px; border-radius: 6px; background: var(--bad-bg); color: #a63a28; font-size: 13px; font-weight: 600; white-space: nowrap; }
+  .none { color: var(--muted); }
+
+  .two { display: grid; grid-template-columns: 1fr; gap: 16px; }
+  .std-code { font-weight: 700; white-space: nowrap; }
+  .std-desc { color: var(--muted); font-size: 13px; line-height: 1.4; }
+  .need { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 6px; background: var(--bad-bg); color: #a63a28; font-size: 12px; font-weight: 700; vertical-align: 1px; }
+
+  .top5 { list-style: none; display: grid; gap: 10px; }
+  .top5 li { display: grid; grid-template-columns: 34px 1fr auto; gap: 12px; align-items: center; padding: 12px 14px; border-radius: 12px; background: #f7faf9; }
+  .top5 .rank { width: 34px; height: 34px; border-radius: 50%; background: var(--orange); color: #fff; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+  .top5 .qt { font-weight: 600; line-height: 1.4; }
+  .top5 .meta { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .top5 .wrong { text-align: right; font-weight: 800; color: var(--bad); white-space: nowrap; }
+  .top5 .wrong small { display: block; font-weight: 600; color: var(--muted); }
+
+  .foot { color: var(--muted); font-size: 13px; line-height: 1.6; margin-top: 8px; }
+
+  @media (max-width: 640px) {
+    .summary .num { font-size: 30px; }
+    .summary > div { padding: 14px 12px; }
+    .lane { grid-template-columns: 70px 1fr 44px; gap: 6px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .runner { transition: none; } }
+</style>
+</head>
+<body>
+
+<!-- 로그인 화면 -->
+<div id="login-view">
+  <h1>⛰️ 교사 현황판</h1>
+  <p class="sub">선생님 계정으로 로그인해 주세요</p>
+  <div class="panel">
+    <form id="login-form" autocomplete="on">
+      <label for="email">이메일</label>
+      <input id="email" type="email" autocomplete="username" required>
+      <label for="password">비밀번호</label>
+      <input id="password" type="password" autocomplete="current-password" required>
+      <button id="login-btn" class="btn wide" type="submit">로그인</button>
+    </form>
+    <p id="login-msg" class="msg hidden" role="alert"></p>
+  </div>
+</div>
+
+<!-- 현황판 화면 -->
+<div id="dash-view" class="hidden">
+  <div class="topbar">
+    <h1>⛰️ 교사 현황판</h1>
+    <div class="controls">
+      <label class="check"><input id="today-only" type="checkbox"> 오늘 기록만 보기</label>
+      <button id="refresh-btn" class="btn light" type="button">지금 새로 고침</button>
+      <button id="logout-btn" class="btn light" type="button">로그아웃</button>
+    </div>
+  </div>
+  <p class="stamp" id="stamp" role="status" aria-live="polite" style="margin-bottom:12px"></p>
+  <p id="dash-msg" class="msg hidden" role="alert" style="margin:0 0 16px"></p>
+
+  <div class="summary">
+    <div><div class="num" id="s-students">0<small>명</small></div><div class="lab">참여 학생 수</div></div>
+    <div><div class="num" id="s-answers">0<small>문항</small></div><div class="lab">푼 문항 수</div></div>
+    <div><div class="num" id="s-rate">0<small>%</small></div><div class="lab">전체 정답률</div></div>
+  </div>
+
+  <section class="panel">
+    <h2>🏁 정상 정복 레이스</h2>
+    <p class="hint">맞힌 문항 수만큼 정상 깃발에 가까워져요. 많이 맞힌 학생이 위에 있어요.</p>
+    <div class="race" id="race"></div>
+    <p class="empty hidden" id="race-empty">아직 기록이 없어요. 학생이 퀴즈를 끝내면 여기에 나타나요.</p>
+  </section>
+
+  <section class="panel">
+    <h2>학생별 정답률과 성취 수준</h2>
+    <p class="hint">정답률 80% 이상은 <b>상</b>, 50% 이상은 <b>중</b>, 나머지는 <b>하</b>예요. 정답률이 낮은 학생이 위에 있어요. 보충이 필요한 성취기준은 그 학생의 정답률이 50% 미만인 성취기준이에요.</p>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>학생</th><th class="n">푼 문항</th><th class="n">맞힌 문항</th><th>정답률</th><th>수준</th><th>보충이 필요한 성취기준</th></tr></thead>
+        <tbody id="student-rows"></tbody>
+      </table>
+    </div>
+    <p class="empty hidden" id="student-empty">표시할 학생이 없어요.</p>
+  </section>
+
+  <div class="two">
+    <section class="panel">
+      <h2>성취기준별 정답률</h2>
+      <p class="hint">정답률 50% 미만인 성취기준에는 <b>보충 필요</b> 표시가 붙어요.</p>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>성취기준</th><th class="n">푼 문항</th><th>정답률</th></tr></thead>
+          <tbody id="std-rows"></tbody>
+        </table>
+      </div>
+      <p class="empty hidden" id="std-empty">표시할 성취기준이 없어요.</p>
+    </section>
+
+    <section class="panel">
+      <h2>많이 틀린 문항 5개</h2>
+      <p class="hint">틀린 횟수가 많은 순서예요.</p>
+      <ol class="top5" id="top5"></ol>
+      <p class="empty hidden" id="top5-empty">틀린 문항이 아직 없어요.</p>
+    </section>
+  </div>
+
+  <p class="foot">같은 닉네임으로 여러 번 푼 기록은 한 학생의 기록으로 합쳐져요. 10초마다 자동으로 새로 고쳐요.</p>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
+<script>
+// ------------------------------------------------------------
+// 설정
+// ------------------------------------------------------------
+const SUPABASE_URL = "https://ombcosocduffbujatffv.supabase.co";
+const SUPABASE_KEY = "sb_publishable_AUvxJTMM5JoDVDo5mmPUYg_nH3jE3dZ";
+const REFRESH_SECONDS = 10;
+const WEAK_BELOW = 0.5;   // 이 값보다 낮으면 '보충 필요'
+const LEVEL_HIGH = 0.8;   // 상
+const LEVEL_MID = 0.5;    // 중
+
+// (선택) 문항 번호 → 문제 내용. 현황판의 '많이 틀린 문항'에 보여 줘요.
+// 퀴즈 문제를 바꿨다면 여기도 맞춰 주세요. 비워 두면 "N번 문항"만 나와요.
+const QUESTION_TEXTS = {
+  1: "함수 f(x) = 2x + 4의 역함수는?",
+  2: "f(x) = 2x − 1일 때, f⁻¹(5)의 값은?",
+  3: "실수 전체에서 정의된 함수 중 역함수가 존재하는 것은?",
+  4: "f(x) = x + 3, g(x) = 2x일 때, (g∘f)(1)의 값은?",
+  5: "y = f(x)와 y = f⁻¹(x)의 그래프는 어떤 직선에 대하여 대칭일까?",
+  6: "f(2) = 5일 때, f⁻¹(5)의 값은?",
+  7: "y = 2x + 1의 그래프와 그 역함수의 그래프가 만나는 점은?",
+  8: "f가 일대일대응일 때, (f∘f⁻¹)(x)는?",
+  9: "f(x) = ax + 3의 역함수가 f 자신과 같을 때, a의 값은?",
+  10: "f(x) = x² − 2 (x ≥ 0)일 때, f⁻¹(7)의 값은?",
+};
+
+const sb = (window.supabase && window.supabase.createClient)
+  ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY)
+  : null;
+
+const $ = (id) => document.getElementById(id);
+
+// 학생이 입력한 글자는 반드시 이 함수를 거쳐서 HTML에 넣어요. (XSS 방지)
+function esc(v) {
+  return String(v ?? "").replace(/[&<>"']/g, c => (
+    { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]
+  ));
+}
+const pct = (n, d) => d ? Math.round((n / d) * 100) : 0;
+const levelOf = (r) => r >= LEVEL_HIGH ? ["상", "hi"] : r >= LEVEL_MID ? ["중", "mid"] : ["하", "lo"];
+
+function parseStandard(text) {
+  const t = String(text || "").trim() || "(성취기준 없음)";
+  const m = t.match(/^\[([^\]]+)\]\s*(.*)$/);
+  return m ? { code: m[1], desc: m[2] } : { code: t.length > 14 ? t.slice(0, 14) + "…" : t, desc: t };
+}
+
+// ------------------------------------------------------------
+// 로그인 / 로그아웃
+// ------------------------------------------------------------
+let timer = null, remaining = REFRESH_SECONDS, loading = false;
+
+function showMsg(id, text) {
+  const el = $(id);
+  el.textContent = text || "";
+  el.classList.toggle("hidden", !text);
+}
+
+function showLogin() {
+  clearInterval(timer); timer = null;
+  $("dash-view").classList.add("hidden");
+  $("login-view").classList.remove("hidden");
+}
+
+function showDash() {
+  $("login-view").classList.add("hidden");
+  $("dash-view").classList.remove("hidden");
+  load();
+  clearInterval(timer);
+  timer = setInterval(tick, 1000);
+}
+
+$("login-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  showMsg("login-msg", "");
+  if (!sb) { showMsg("login-msg", "supabase-js를 불러오지 못했어요. 인터넷 연결을 확인해 주세요."); return; }
+  const btn = $("login-btn");
+  btn.disabled = true; btn.textContent = "로그인 중…";
+  const { error } = await sb.auth.signInWithPassword({
+    email: $("email").value.trim(),
+    password: $("password").value,
+  });
+  btn.disabled = false; btn.textContent = "로그인";
+  if (error) {
+    showMsg("login-msg", "이메일 또는 비밀번호가 올바르지 않아요.");
+    return;
+  }
+  $("password").value = "";
+  // 화면 전환은 onAuthStateChange에서 처리해요.
+});
+
+$("logout-btn").onclick = async () => { await sb.auth.signOut(); };
+
+if (sb) {
+  sb.auth.onAuthStateChange((event, session) => {
+    if (session) showDash(); else showLogin();
+  });
+  sb.auth.getSession().then(({ data }) => { if (!data.session) showLogin(); });
+} else {
+  showMsg("login-msg", "supabase-js를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.");
+}
+
+// ------------------------------------------------------------
+// 자동 새로 고침
+// ------------------------------------------------------------
+function tick() {
+  if (document.hidden || loading) return;
+  remaining--;
+  updateStamp();
+  if (remaining <= 0) load();
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden && $("dash-view") && !$("dash-view").classList.contains("hidden")) load(); });
+$("refresh-btn").onclick = () => load();
+$("today-only").onchange = () => load();
+
+let lastUpdated = null;
+function updateStamp() {
+  if (!lastUpdated) { $("stamp").textContent = "불러오는 중이에요…"; return; }
+  const t = lastUpdated.toLocaleTimeString("ko-KR");
+  $("stamp").textContent = `마지막 갱신 ${t}, ${Math.max(remaining, 0)}초 뒤에 다시 불러와요.`;
+}
+
+// ------------------------------------------------------------
+// 데이터 불러오기 (1000줄 넘어도 끝까지)
+// ------------------------------------------------------------
+function startOfToday() { const d = new Date(); d.setHours(0, 0, 0, 0); return d; }
+
+async function fetchAll(todayOnly) {
+  const PAGE = 1000, MAX_PAGES = 50;
+  const all = [];
+  for (let page = 0; page < MAX_PAGES; page++) {
+    let q = sb.from("quiz_results")
+      .select("nickname,question_id,standard,correct,time_ms,created_at")
+      .order("id", { ascending: true })
+      .range(page * PAGE, page * PAGE + PAGE - 1);
+    if (todayOnly) q = q.gte("created_at", startOfToday().toISOString());
+    const { data, error } = await q;
+    if (error) throw error;
+    all.push(...data);
+    if (data.length < PAGE) break;
+  }
+  return all;
+}
+
+async function load() {
+  if (loading || !sb) return;
+  loading = true;
+  $("refresh-btn").disabled = true;
+  try {
+    const rows = await fetchAll($("today-only").checked);
+    showMsg("dash-msg", "");
+    render(analyze(rows));
+    lastUpdated = new Date();
+  } catch (err) {
+    console.error(err);
+    const authProblem = err && (err.status === 401 || /jwt|token/i.test(err.message || ""));
+    if (authProblem) { await sb.auth.signOut(); showMsg("login-msg", "로그인이 만료됐어요. 다시 로그인해 주세요."); }
+    else if (err && err.code === "42501") showMsg("dash-msg", "조회 권한이 없어요. schema.sql을 실행했는지, 교사 계정으로 로그인했는지 확인해 주세요.");
+    else showMsg("dash-msg", "기록을 불러오지 못했어요. 인터넷 연결을 확인해 주세요. (" + (err && err.message ? err.message : "알 수 없는 오류") + ")");
+  } finally {
+    loading = false;
+    $("refresh-btn").disabled = false;
+    remaining = REFRESH_SECONDS;
+    updateStamp();
+  }
+}
+
+// ------------------------------------------------------------
+// 계산
+// ------------------------------------------------------------
+function analyze(rows) {
+  const students = new Map(), standards = new Map(), questions = new Map();
+  let correctAll = 0;
+
+  for (const r of rows) {
+    const name = String(r.nickname);
+    const stdKey = String(r.standard || "").trim() || "(성취기준 없음)";
+    const ok = r.correct === true;
+    if (ok) correctAll++;
+
+    let s = students.get(name);
+    if (!s) students.set(name, s = { name, total: 0, correct: 0, std: new Map() });
+    s.total++; if (ok) s.correct++;
+    let ss = s.std.get(stdKey);
+    if (!ss) s.std.set(stdKey, ss = { total: 0, correct: 0 });
+    ss.total++; if (ok) ss.correct++;
+
+    let g = standards.get(stdKey);
+    if (!g) standards.set(stdKey, g = { key: stdKey, total: 0, correct: 0 });
+    g.total++; if (ok) g.correct++;
+
+    let q = questions.get(r.question_id);
+    if (!q) questions.set(r.question_id, q = { id: r.question_id, standard: stdKey, total: 0, wrong: 0 });
+    q.total++; if (!ok) q.wrong++;
+  }
+  return { total: rows.length, correctAll, students: [...students.values()], standards: [...standards.values()], questions: [...questions.values()] };
+}
+
+// ------------------------------------------------------------
+// 그리기
+// ------------------------------------------------------------
+const laneEls = new Map();   // 닉네임 → { lane, runner, cnt }  (움직임이 이어지도록 요소를 재사용해요)
+
+function render(d) {
+  // 요약
+  $("s-students").innerHTML = `${d.students.length}<small>명</small>`;
+  $("s-answers").innerHTML = `${d.total}<small>문항</small>`;
+  $("s-rate").innerHTML = `${pct(d.correctAll, d.total)}<small>%</small>`;
+
+  renderRace(d);
+  renderStudents(d);
+  renderStandards(d);
+  renderTop5(d);
+}
+
+function renderRace(d) {
+  const box = $("race");
+  const list = [...d.students].sort((a, b) => b.correct - a.correct || a.name.localeCompare(b.name, "ko"));
+  $("race-empty").classList.toggle("hidden", list.length > 0);
+
+  const quizSize = d.questions.length || 1;
+  const trackMax = Math.max(quizSize, ...list.map(s => s.correct), 1);
+  const alive = new Set();
+
+  list.forEach((s, i) => {
+    alive.add(s.name);
+    let el = laneEls.get(s.name);
+    if (!el) {
+      const lane = document.createElement("div"); lane.className = "lane";
+      const who = document.createElement("div"); who.className = "who";
+      who.textContent = s.name;                 // textContent → 안전하게 표시
+      who.title = s.name;
+      const track = document.createElement("div"); track.className = "track";
+      const runner = document.createElement("div"); runner.className = "runner"; runner.textContent = "⚡";
+      runner.style.left = "0%"; runner.style.transform = "translateX(0%)";
+      track.appendChild(runner);
+      const cnt = document.createElement("div"); cnt.className = "cnt";
+      lane.append(who, track, cnt);
+      box.appendChild(lane);
+      el = { lane, runner, cnt };
+      laneEls.set(s.name, el);
+      void runner.offsetWidth;                  // 처음 위치를 확정해야 달리는 움직임이 보여요
+    }
+    const p = Math.min(100, (s.correct / trackMax) * 100);
+    el.runner.style.left = p + "%";
+    el.runner.style.transform = `translateX(-${p}%)`;
+    el.cnt.textContent = `${s.correct}/${trackMax}`;
+    el.lane.classList.toggle("done", s.correct >= trackMax);
+    el.lane.style.order = i;                    // 순서는 CSS order로 바꿔서 요소를 옮기지 않아요
+  });
+
+  for (const [name, el] of laneEls) {
+    if (!alive.has(name)) { el.lane.remove(); laneEls.delete(name); }
+  }
+}
+
+function barHtml(correct, total) {
+  const r = total ? correct / total : 0;
+  const cls = r >= LEVEL_HIGH ? "hi" : r >= LEVEL_MID ? "mid" : "lo";
+  const p = pct(correct, total);
+  return `<div class="bar"><div class="rail"><div class="fill ${cls}" style="width:${p}%"></div></div><div class="pct">${p}%</div></div>`;
+}
+
+function renderStudents(d) {
+  const list = [...d.students].sort((a, b) =>
+    (a.correct / a.total) - (b.correct / b.total) || a.name.localeCompare(b.name, "ko"));
+  $("student-empty").classList.toggle("hidden", list.length > 0);
+
+  $("student-rows").innerHTML = list.map(s => {
+    const r = s.correct / s.total;
+    const [lv, cls] = levelOf(r);
+    const weak = [...s.std.entries()]
+      .filter(([, v]) => v.total > 0 && v.correct / v.total < WEAK_BELOW)
+      .map(([k, v]) => {
+        const p = parseStandard(k);
+        return `<span class="chip" title="${esc(p.desc)} (정답률 ${pct(v.correct, v.total)}%)">${esc(p.code)}</span>`;
+      }).join("");
+    return `<tr>
+      <td><b>${esc(s.name)}</b></td>
+      <td class="n">${s.total}</td>
+      <td class="n">${s.correct}</td>
+      <td>${barHtml(s.correct, s.total)}</td>
+      <td><span class="badge ${cls}">${lv}</span></td>
+      <td>${weak || '<span class="none">없음</span>'}</td>
+    </tr>`;
+  }).join("");
+}
+
+function renderStandards(d) {
+  const list = [...d.standards].sort((a, b) =>
+    (a.correct / a.total) - (b.correct / b.total) || a.key.localeCompare(b.key, "ko"));
+  $("std-empty").classList.toggle("hidden", list.length > 0);
+
+  $("std-rows").innerHTML = list.map(g => {
+    const p = parseStandard(g.key);
+    const need = g.correct / g.total < WEAK_BELOW ? '<span class="need">보충 필요</span>' : "";
+    return `<tr>
+      <td><span class="std-code">${esc(p.code)}</span>${need}<div class="std-desc">${esc(p.desc)}</div></td>
+      <td class="n">${g.total}</td>
+      <td>${barHtml(g.correct, g.total)}</td>
+    </tr>`;
+  }).join("");
+}
+
+function renderTop5(d) {
+  const list = d.questions.filter(q => q.wrong > 0)
+    .sort((a, b) => b.wrong - a.wrong || (b.wrong / b.total) - (a.wrong / a.total) || a.id - b.id)
+    .slice(0, 5);
+  $("top5-empty").classList.toggle("hidden", list.length > 0);
+
+  $("top5").innerHTML = list.map((q, i) => {
+    const p = parseStandard(q.standard);
+    const text = QUESTION_TEXTS[q.id];
+    return `<li>
+      <div class="rank">${i + 1}</div>
+      <div>
+        <div class="qt">${esc(q.id)}번 문항${text ? " " + esc(text) : ""}</div>
+        <div class="meta">${esc(p.code)}</div>
+      </div>
+      <div class="wrong">${q.wrong}번 틀림<small>오답률 ${pct(q.wrong, q.total)}%</small></div>
+    </li>`;
+  }).join("");
+}
+</script>
+</body>
+</html>
