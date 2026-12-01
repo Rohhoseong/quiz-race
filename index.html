@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>맞춤법 퀴즈 등산</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    background: #f4f6f5; color: #1f2d2b; min-height: 100vh;
+    display: flex; justify-content: center; padding: 24px 16px;
+  }
+  .wrap { width: 100%; max-width: 640px; }
+  h1 { font-size: 26px; text-align: center; margin-bottom: 6px; }
+  .sub { text-align: center; color: #5b6b68; margin-bottom: 24px; }
+  .card {
+    background: #fff; border-radius: 16px; padding: 24px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.06); margin-bottom: 16px;
+  }
+  .hidden { display: none; }
+  label { display: block; font-weight: 600; margin-bottom: 8px; }
+  input {
+    width: 100%; padding: 14px; font-size: 17px; border: 2px solid #d5dedc;
+    border-radius: 10px; margin-bottom: 16px;
+  }
+  input:focus { outline: none; border-color: #3f6b66; }
+  button {
+    width: 100%; padding: 16px; font-size: 18px; font-weight: 700; border: none;
+    border-radius: 12px; cursor: pointer; background: #3f6b66; color: #fff;
+  }
+  button:hover { background: #335753; }
+  .btn-light { background: #e8eeec; color: #1f2d2b; margin-top: 10px; }
+  .btn-light:hover { background: #dbe4e1; }
+
+  /* 산 장면 */
+  .scene { border-radius: 16px; overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,0.12); margin-bottom: 8px; position: relative; background: #9ed3f0; }
+  .scene svg { display: block; width: 100%; height: auto; }
+  .flash { position: absolute; inset: 0; background: #fff8c2; opacity: 0; pointer-events: none; }
+  .flash.on { animation: flash 0.45s ease-out; }
+  @keyframes flash { 0% { opacity: .75; } 100% { opacity: 0; } }
+  .bolt { opacity: 0; }
+  .bolt.on { animation: zap 0.5s ease-out; }
+  @keyframes zap { 0%,100% { opacity: 0; } 15%,60% { opacity: 1; } 30% { opacity: .4; } 45% { opacity: 1; } }
+  .hero.walk .body-bob { animation: bob 0.28s ease-in-out infinite; }
+  @keyframes bob { 50% { transform: translateY(-4px); } }
+  .hero.slip { animation: shake 0.4s; }
+  @keyframes shake { 25% { transform: translate(-3px,0); } 75% { transform: translate(3px,0); } }
+  .flag-wave { transform-origin: 0 0; animation: wave 1.2s ease-in-out infinite alternate; }
+  @keyframes wave { from { transform: skewY(-4deg); } to { transform: skewY(4deg); } }
+  .progress-text { text-align: right; color: #5b6b68; font-size: 14px; margin-bottom: 16px; }
+  @media (prefers-reduced-motion: reduce) { .hero.walk .body-bob, .flag-wave { animation: none; } }
+
+  /* 문제 */
+  .q-num { color: #e07b39; font-weight: 700; margin-bottom: 8px; }
+  .q-text { font-size: 21px; font-weight: 700; line-height: 1.5; margin-bottom: 20px; }
+  .choices { display: grid; gap: 12px; }
+  .choice { background: #fff; color: #1f2d2b; border: 2px solid #d5dedc; font-size: 20px; }
+  .choice:hover { background: #f1f5f4; }
+  .choice.correct { background: #e3f4e8; border-color: #3a9b5c; }
+  .choice.wrong { background: #fbe6e2; border-color: #d65a45; }
+  .feedback { margin-top: 16px; padding: 14px; border-radius: 10px; line-height: 1.6; }
+  .feedback.ok { background: #e3f4e8; }
+  .feedback.no { background: #fbe6e2; }
+
+  /* 결과 */
+  .score { font-size: 48px; font-weight: 800; text-align: center; color: #3f6b66; }
+  .result-msg { text-align: center; margin: 8px 0 20px; color: #5b6b68; }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  th, td { padding: 10px 8px; border-bottom: 1px solid #e3ebe9; text-align: left; }
+  th { color: #5b6b68; font-weight: 600; }
+  .ox-o { color: #3a9b5c; font-weight: 700; }
+  .ox-x { color: #d65a45; font-weight: 700; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>⛰️ 맞춤법 퀴즈 등산</h1>
+  <p class="sub">맞히면 번개 ⚡ 쾅! 정상 깃발까지 올라가 보세요</p>
+
+  <!-- 시작 화면 -->
+  <div id="start-screen" class="card">
+    <label for="nickname">번호 또는 닉네임 (실명은 쓰지 마세요)</label>
+    <input id="nickname" placeholder="예: 3번, 국어쌤" maxlength="12">
+    <button id="start-btn">출발! ⚡</button>
+  </div>
+
+  <!-- 게임 화면 -->
+  <div id="game-screen" class="hidden">
+    <div class="scene">
+      <svg viewBox="0 0 600 360" role="img" aria-label="산길을 올라 정상 깃발로 가는 번개돌이">
+        <defs>
+          <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6fb4e8"/><stop offset="1" stop-color="#d9f0fb"/></linearGradient>
+          <linearGradient id="mtn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7f9a8e"/><stop offset="1" stop-color="#3f6b52"/></linearGradient>
+        </defs>
+        <rect width="600" height="360" fill="url(#sky)"/>
+        <circle cx="70" cy="60" r="26" fill="#fff3a8"/>
+        <g fill="#fff" opacity=".9"><ellipse cx="160" cy="70" rx="38" ry="12"/><ellipse cx="185" cy="62" rx="24" ry="10"/><ellipse cx="500" cy="100" rx="40" ry="12"/><ellipse cx="525" cy="92" rx="22" ry="9"/></g>
+        <polygon points="330,360 470,150 600,230 600,360" fill="#8fa89c"/>
+        <polygon points="0,360 0,250 90,200 210,360" fill="#6e8f7d"/>
+        <polygon points="0,360 380,40 640,360" fill="url(#mtn)"/>
+        <polygon points="380,40 352,86 368,80 380,96 394,78 410,88" fill="#fff"/>
+        <polygon points="200,200 150,260 250,360 300,360" fill="#2f5a45" opacity=".35"/>
+        <g fill="#2d5a3d"><polygon points="40,350 52,318 64,350"/><polygon points="70,352 84,314 98,352"/><polygon points="540,350 552,320 564,350"/><polygon points="515,352 528,322 541,352"/></g>
+        <path id="trail" d="M60 336 C200 338 410 322 432 292 S150 272 190 238 S420 216 402 182 S250 162 300 132 S366 104 380 70" fill="none" stroke="#6b4a2f" stroke-width="12" stroke-linecap="round"/>
+        <path d="M60 336 C200 338 410 322 432 292 S150 272 190 238 S420 216 402 182 S250 162 300 132 S366 104 380 70" fill="none" stroke="#d9b98a" stroke-width="7" stroke-linecap="round" stroke-dasharray="2 12"/>
+        <g><rect x="378" y="22" width="3" height="50" fill="#5a4636"/><g transform="translate(381,24)"><polygon class="flag-wave" points="0,0 30,8 0,16" fill="#e8483a"/></g></g>
+        <polyline id="bolt" class="bolt" fill="none" stroke="#ffd400" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" points="0,0"/>
+        <polyline id="bolt2" class="bolt" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="0,0"/>
+        <g id="hero" class="hero">
+          <g class="body-bob">
+            <polygon points="-16,-6 -30,-22 -22,-24 -26,-36 -8,-16" fill="#ffd21f" stroke="#a87b00" stroke-width="1.5" stroke-linejoin="round"/>
+            <ellipse cx="0" cy="-12" rx="14" ry="13" fill="#ffd21f" stroke="#a87b00" stroke-width="1.5"/>
+            <circle cx="-9" cy="-30" r="6" fill="#ffd21f" stroke="#a87b00" stroke-width="1.5"/><circle cx="9" cy="-30" r="6" fill="#ffd21f" stroke="#a87b00" stroke-width="1.5"/>
+            <ellipse cx="0" cy="-27" rx="14" ry="12" fill="#ffd21f" stroke="#a87b00" stroke-width="1.5"/>
+            <circle cx="-5" cy="-29" r="2" fill="#222"/><circle cx="5" cy="-29" r="2" fill="#222"/>
+            <circle cx="-9" cy="-24" r="3" fill="#ff6b5a"/><circle cx="9" cy="-24" r="3" fill="#ff6b5a"/>
+            <path d="M-2 -23 Q0 -20 2 -23" fill="none" stroke="#222" stroke-width="1.3" stroke-linecap="round"/>
+            <path d="M-12 -16 L12 -16 L8 -11 L-8 -11 Z" fill="#3a7bd5"/>
+            <circle cx="-8" cy="-1" r="4" fill="#ffd21f" stroke="#a87b00" stroke-width="1.3"/><circle cx="8" cy="-1" r="4" fill="#ffd21f" stroke="#a87b00" stroke-width="1.3"/>
+          </g>
+        </g>
+      </svg>
+      <div class="flash" id="flash"></div>
+    </div>
+    <p class="progress-text" id="progress-text"></p>
+    <div class="card">
+      <p class="q-num" id="q-num"></p>
+      <p class="q-text" id="q-text"></p>
+      <div class="choices" id="choices"></div>
+      <div id="feedback" class="feedback hidden"></div>
+      <button id="next-btn" class="hidden" style="margin-top:16px">다음 문제 →</button>
+    </div>
+  </div>
+
+  <!-- 결과 화면 -->
+  <div id="result-screen" class="hidden">
+    <div class="card">
+      <p class="score" id="score"></p>
+      <p class="result-msg" id="result-msg"></p>
+      <table>
+        <thead><tr><th>문항</th><th>정답</th><th>결과</th></tr></thead>
+        <tbody id="result-table"></tbody>
+      </table>
+      <button id="retry-btn" style="margin-top:20px">다시 오르기</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// ✏️ 여기만 바꾸면 내 교과 퀴즈가 됩니다!
+//   q        : 문제 (빈칸은 ___ 로 표시)
+//   choices  : 보기 (몇 개든 가능)
+//   answer   : 정답 (choices 안의 글자와 똑같이)
+//   standard : 성취기준 (내 교과의 성취기준 코드로 바꾸세요)
+//   tip      : 해설
+// ============================================================
+const QUESTIONS = [
+  { id: 1, q: "함수 f(x) = 2x + 4의 역함수는?", choices: ["y = (x − 4)/2", "y = 2x − 4", "y = (x + 4)/2"], answer: "y = (x − 4)/2",
+    standard: "[10공수2-03-03] 역함수의 개념을 설명하고, 역함수를 구할 수 있다.", tip: "y = 2x + 4를 x에 대해 풀면 x = (y − 4)/2예요. x와 y를 바꾸면 y = (x − 4)/2!" },
+  { id: 2, q: "f(x) = 2x − 1일 때, f⁻¹(5)의 값은?", choices: ["3", "9", "2"], answer: "3",
+    standard: "[10공수2-03-03] 역함수의 개념을 설명하고, 역함수를 구할 수 있다.", tip: "f⁻¹(5) = k는 f(k) = 5라는 뜻이에요. 2k − 1 = 5이므로 k = 3이에요." },
+  { id: 3, q: "실수 전체에서 정의된 다음 함수 중 역함수가 존재하는 것은?", choices: ["y = x²", "y = 2x + 1", "y = 3"], answer: "y = 2x + 1",
+    standard: "[10공수2-03-01] 함수의 개념을 설명하고, 그 그래프를 이해한다.", tip: "역함수는 일대일대응일 때만 있어요. y = x²과 y = 3은 서로 다른 x에 같은 y가 대응돼서 안 돼요." },
+  { id: 4, q: "f(x) = x + 3, g(x) = 2x일 때, (g∘f)(1)의 값은?", choices: ["8", "5"], answer: "8",
+    standard: "[10공수2-03-02] 함수의 합성을 설명하고, 합성함수를 구할 수 있다.", tip: "(g∘f)(1) = g(f(1))이에요. f(1) = 4이고 g(4) = 8이에요." },
+  { id: 5, q: "함수 y = f(x)의 그래프와 그 역함수 y = f⁻¹(x)의 그래프는 어떤 직선에 대하여 대칭일까?", choices: ["y = x", "x축", "y축"], answer: "y = x",
+    standard: "[10공수2-03-03] 역함수의 개념을 설명하고, 역함수를 구할 수 있다.", tip: "점 (a, b)가 f 위에 있으면 (b, a)가 f⁻¹ 위에 있어요. x좌표와 y좌표를 바꾸므로 y = x에 대칭이에요." },
+  { id: 6, q: "f(2) = 5일 때, f⁻¹(5)의 값은?", choices: ["2", "5", "1/5"], answer: "2",
+    standard: "[10공수2-03-03] 역함수의 개념을 설명하고, 역함수를 구할 수 있다.", tip: "f(2) = 5와 f⁻¹(5) = 2는 같은 말이에요. 역함수는 대응을 거꾸로 돌려요." },
+  { id: 7, q: "y = 2x + 1의 그래프와 그 역함수의 그래프가 만나는 점은?", choices: ["(−1, −1)", "(1, 3)", "(0, 1)"], answer: "(−1, −1)",
+    standard: "[10공수2-03-03] 역함수의 개념을 설명하고, 역함수를 구할 수 있다.", tip: "증가하는 함수와 역함수의 교점은 y = x 위에 있어요. 2x + 1 = x에서 x = −1이므로 (−1, −1)이에요." },
+  { id: 8, q: "f가 일대일대응일 때, (f∘f⁻¹)(x)는?", choices: ["x", "f(x)", "1"], answer: "x",
+    standard: "[10공수2-03-03] 역함수의 개념을 설명하고, 역함수를 구할 수 있다.", tip: "f와 f⁻¹를 이어 붙이면 원래대로 돌아와요. 그래서 (f∘f⁻¹)(x) = x(항등함수)예요." },
+  { id: 9, q: "f(x) = ax + 3의 역함수가 f 자신과 같을 때, 상수 a의 값은? (a ≠ 0)", choices: ["−1", "1", "3"], answer: "−1",
+    standard: "[10공수2-03-03] 역함수의 개념을 설명하고, 역함수를 구할 수 있다.", tip: "f⁻¹(x) = (x − 3)/a이고 이것이 ax + 3과 같아야 해요. 1/a = a, −3/a = 3을 모두 만족하는 값은 a = −1이에요." },
+  { id: 10, q: "f(x) = x² − 2 (x ≥ 0)일 때, f⁻¹(7)의 값은?", choices: ["3", "−3", "±3"], answer: "3",
+    standard: "[10공수2-03-03] 역함수의 개념을 설명하고, 역함수를 구할 수 있다.", tip: "f⁻¹(7) = k는 f(k) = 7이에요. k² − 2 = 7이면 k = ±3인데, 정의역이 x ≥ 0이므로 k = 3이에요." },
+];
+
+// ------------------------------------------------------------
+// 아래부터는 게임 동작 코드예요. (바꾸지 않아도 됩니다)
+// ------------------------------------------------------------
+const $ = (id) => document.getElementById(id);
+let nickname = "";
+let current = 0;
+let records = [];      // 이번 판 기록: { question_id, correct, time_ms }
+let questionStart = 0;
+
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function show(screen) {
+  ["start-screen", "game-screen", "result-screen"].forEach(s =>
+    $(s).classList.toggle("hidden", s !== screen));
+}
+
+const trail = $("trail");
+const trailLen = trail.getTotalLength();
+let heroPos = 0; // 0~1
+function placeHero(t) {
+  const p = trail.getPointAtLength(t * trailLen);
+  $("hero").setAttribute("transform", `translate(${p.x},${p.y + 4})`);
+  return p;
+}
+function animateHero(from, to, ms) {
+  const hero = $("hero");
+  hero.classList.add("walk");
+  const t0 = performance.now();
+  (function step(now) {
+    const k = Math.min(1, (now - t0) / ms);
+    const e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+    placeHero(from + (to - from) * e);
+    if (k < 1) requestAnimationFrame(step);
+    else { hero.classList.remove("walk"); heroPos = to; }
+  })(t0);
+}
+function zap() {
+  const p = trail.getPointAtLength(heroPos * trailLen);
+  const fx = 380, fy = 40;
+  const sx = p.x, sy = p.y - 40;
+  const pts = [[sx, sy]];
+  for (let i = 1; i < 6; i++) {
+    const k = i / 6;
+    pts.push([sx + (fx - sx) * k + (i % 2 ? 14 : -14), sy + (fy - sy) * k + (i % 2 ? -6 : 6)]);
+  }
+  pts.push([fx, fy]);
+  const str = pts.map(q => q.join(",")).join(" ");
+  ["bolt", "bolt2"].forEach(id => {
+    const b = $(id); b.setAttribute("points", str);
+    b.classList.remove("on"); void b.getBoundingClientRect(); b.classList.add("on");
+  });
+  const f = $("flash"); f.classList.remove("on"); void f.offsetWidth; f.classList.add("on");
+}
+function moveRunner(correct) {
+  const correctCount = records.filter(r => r.correct).length;
+  const target = correctCount / QUESTIONS.length;
+  $("progress-text").textContent = `맞힌 문제 ${correctCount} / ${QUESTIONS.length}`;
+  if (correct === true) {
+    zap();
+    setTimeout(() => animateHero(heroPos, target, 1100), 350);
+  } else if (correct === false) {
+    const h = $("hero"); h.classList.remove("slip"); void h.getBoundingClientRect(); h.classList.add("slip");
+  } else {
+    heroPos = 0; placeHero(0);
+  }
+}
+
+function showQuestion() {
+  const item = QUESTIONS[current];
+  $("q-num").textContent = `${current + 1}번 문제`;
+  $("q-text").textContent = item.q;
+  $("feedback").classList.add("hidden");
+  $("next-btn").classList.add("hidden");
+  const box = $("choices");
+  box.innerHTML = "";
+  shuffle(item.choices).forEach(choice => {
+    const btn = document.createElement("button");
+    btn.className = "choice";
+    btn.textContent = choice;
+    btn.onclick = () => answer(choice, btn);
+    box.appendChild(btn);
+  });
+  questionStart = Date.now();
+}
+
+function answer(choice, btn) {
+  const item = QUESTIONS[current];
+  const correct = choice === item.answer;
+  records.push({ question_id: item.id, correct, time_ms: Date.now() - questionStart });
+
+  document.querySelectorAll(".choice").forEach(b => {
+    b.disabled = true;
+    if (b.textContent === item.answer) b.classList.add("correct");
+  });
+  if (!correct) btn.classList.add("wrong");
+
+  const fb = $("feedback");
+  fb.className = "feedback " + (correct ? "ok" : "no");
+  fb.innerHTML = (correct ? "⭕ 정답! 번개 발사, 정상으로 한 걸음!<br>" : `❌ 정답은 <b>${item.answer}</b>예요.<br>`) + item.tip;
+  moveRunner(correct);
+
+  $("next-btn").textContent = current === QUESTIONS.length - 1 ? "결과 보기 🚩" : "다음 문제 →";
+  $("next-btn").classList.remove("hidden");
+}
+
+function next() {
+  current++;
+  if (current < QUESTIONS.length) showQuestion();
+  else finish();
+}
+
+// 결과 저장: 지금(1단계)은 이 브라우저에만 저장해요.
+// 3단계에서 이 함수만 바꾸면 Supabase(DB)에 저장되고, 교사 현황판에 나타나요.
+function saveResults(rows) {
+  const saved = JSON.parse(localStorage.getItem("quiz_results") || "[]");
+  localStorage.setItem("quiz_results", JSON.stringify(saved.concat(rows)));
+}
+
+function finish() {
+  const now = new Date().toISOString();
+  saveResults(records.map(r => ({ nickname, ...r, created_at: now })));
+
+  const correctCount = records.filter(r => r.correct).length;
+  $("score").textContent = `${correctCount} / ${QUESTIONS.length}`;
+  $("result-msg").textContent =
+    correctCount === QUESTIONS.length ? `🏆 ${nickname}님, 정상 정복 완료!` :
+    correctCount >= QUESTIONS.length * 0.7 ? `👏 ${nickname}님, 잘 올랐어요!` :
+    `💪 ${nickname}님, 해설을 보고 한 번 더 올라 볼까요?`;
+
+  $("result-table").innerHTML = records.map((r, i) => {
+    const item = QUESTIONS.find(q => q.id === r.question_id);
+    return `<tr><td>${i + 1}</td><td>${item.answer}</td>
+      <td class="${r.correct ? "ox-o" : "ox-x"}">${r.correct ? "O" : "X"}</td></tr>`;
+  }).join("");
+  show("result-screen");
+}
+
+function start() {
+  nickname = $("nickname").value.trim();
+  if (!nickname) { alert("번호나 닉네임을 입력해 주세요."); return; }
+  current = 0;
+  records = [];
+  moveRunner();
+  show("game-screen");
+  showQuestion();
+}
+
+$("start-btn").onclick = start;
+$("nickname").addEventListener("keydown", e => { if (e.key === "Enter") start(); });
+$("next-btn").onclick = next;
+$("retry-btn").onclick = () => show("start-screen");
+</script>
+</body>
+</html>
